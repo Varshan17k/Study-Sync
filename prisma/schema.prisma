@@ -1,0 +1,409 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  passwordHash  String?
+  image         String?
+  role          String    @default("STUDENT")
+  emailVerified DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  profile       StudentProfile?
+  academicPrefs AcademicPreference[]
+  subjects      StudentSubject[]
+  goals         StudyGoal[]
+  notes         Note[]
+  bookmarks     NoteBookmark[]
+  ratings       NoteRating[]
+  comments      NoteComment[]
+  connectionsA  Connection[] @relation("UserA")
+  connectionsB  Connection[] @relation("UserB")
+  partnerReqsSent     StudyPartnerRequest[] @relation("SentReqs")
+  partnerReqsReceived StudyPartnerRequest[] @relation("ReceivedReqs")
+  messages      DirectMessage[]
+  conversationsA DirectConversation[] @relation("ConvA")
+  conversationsB DirectConversation[] @relation("ConvB")
+  groupMembers  GroupMember[]
+  groupMessages GroupMessage[]
+  studyRoomsCreated StudyRoom[] @relation("RoomCreator")
+  studyRoomParticipants StudyRoomParticipant[]
+  pomodoroSessions PomodoroSession[]
+  tasks         StudyTask[]
+  schedules     StudySchedule[]
+  communityPosts CommunityPost[]
+  postComments  PostComment[]
+  notifications Notification[]
+  achievements  UserAchievement[]
+  reports       UserReport[] @relation("Reporter")
+  reported      UserReport[] @relation("Reported")
+}
+
+model StudentProfile {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName     String?
+  coverImage   String?
+  college      String?
+  department   String?
+  degree       String?
+  year         Int?
+  semester     Int?
+  language     String?
+  location     String?
+  bio          String?
+  interests    String?
+  profileVisibility String @default("public")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model AcademicPreference {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  strongSubjects  String?
+  weakSubjects    String?
+  topicsToImprove String?
+  studyMethods    String?
+  studyHours      String?
+  learningPace    String?
+  academicGoals   String?
+  examDates       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Subject {
+  id       String @id @default(cuid())
+  name     String @unique
+  category String?
+  students StudentSubject[]
+  notes    Note[]
+  groups   StudyGroup[]
+  communities Community[]
+  tasks    StudyTask[]
+}
+
+model StudentSubject {
+  id        String  @id @default(cuid())
+  userId    String
+  subjectId String
+  type      String  @default("studying") // studying, favourite, strong, weak
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  @@unique([userId, subjectId, type])
+}
+
+model StudyGoal {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  deadline    DateTime?
+  progress    Int      @default(0)
+  completed   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model StudyPartnerRequest {
+  id         String   @id @default(cuid())
+  fromUserId String
+  toUserId   String
+  fromUser   User     @relation("SentReqs", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser     User     @relation("ReceivedReqs", fields: [toUserId], references: [id], onDelete: Cascade)
+  status     String   @default("pending") // pending, accepted, rejected
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  @@unique([fromUserId, toUserId])
+}
+
+model Connection {
+  id        String   @id @default(cuid())
+  userAId   String
+  userBId   String
+  userA     User     @relation("UserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB     User     @relation("UserB", fields: [userBId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@unique([userAId, userBId])
+}
+
+model Note {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  subjectId   String?
+  subject     Subject? @relation(fields: [subjectId], references: [id])
+  department  String?
+  semester    Int?
+  topic       String?
+  academicYear String?
+  tags        String?
+  fileUrl     String
+  fileType    String?
+  fileSize    Int?
+  uploaderId  String
+  uploader    User     @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+  downloads   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  bookmarks   NoteBookmark[]
+  ratings     NoteRating[]
+  comments    NoteComment[]
+}
+
+model NoteBookmark {
+  id     String @id @default(cuid())
+  userId String
+  noteId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note   Note   @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@unique([userId, noteId])
+}
+
+model NoteRating {
+  id     String @id @default(cuid())
+  userId String
+  noteId String
+  rating Int
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note   Note   @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@unique([userId, noteId])
+}
+
+model NoteComment {
+  id      String @id @default(cuid())
+  noteId  String
+  userId  String
+  content String
+  note    Note   @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model StudyGroup {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  image       String?
+  subjectId   String?
+  subject     Subject? @relation(fields: [subjectId], references: [id])
+  creatorId   String
+  isPrivate   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  members     GroupMember[]
+  messages    GroupMessage[]
+}
+
+model GroupMember {
+  id      String @id @default(cuid())
+  groupId String
+  userId  String
+  role    String @default("member") // member, admin, moderator
+  group   StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt DateTime @default(now())
+  @@unique([groupId, userId])
+}
+
+model GroupMessage {
+  id      String @id @default(cuid())
+  groupId String
+  userId  String
+  content String
+  group   StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model DirectConversation {
+  id        String @id @default(cuid())
+  userAId   String
+  userBId   String
+  userA     User   @relation("ConvA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB     User   @relation("ConvB", fields: [userBId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  messages  DirectMessage[]
+  @@unique([userAId, userBId])
+}
+
+model DirectMessage {
+  id             String @id @default(cuid())
+  conversationId String
+  senderId       String
+  content        String
+  read           Boolean @default(false)
+  conversation   DirectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User   @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+}
+
+model StudyRoom {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  subject     String?
+  topic       String?
+  objective   String?
+  creatorId   String
+  creator     User     @relation("RoomCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  isPrivate   Boolean  @default(false)
+  status      String   @default("active")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  participants StudyRoomParticipant[]
+}
+
+model StudyRoomParticipant {
+  id       String @id @default(cuid())
+  roomId   String
+  userId   String
+  room     StudyRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt DateTime @default(now())
+  leftAt   DateTime?
+  @@unique([roomId, userId])
+}
+
+model PomodoroSession {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  duration  Int
+  subject   String?
+  completed Boolean  @default(false)
+  startedAt DateTime @default(now())
+  endedAt   DateTime?
+}
+
+model StudyTask {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  subjectId   String?
+  subject     Subject? @relation(fields: [subjectId], references: [id])
+  priority    String   @default("medium")
+  status      String   @default("pending")
+  deadline    DateTime?
+  recurring   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model StudySchedule {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dayOfWeek Int
+  startTime String
+  endTime   String
+  subject   String?
+  createdAt DateTime @default(now())
+}
+
+model Community {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  subjectId   String?
+  subject     Subject? @relation(fields: [subjectId], references: [id])
+  department  String?
+  createdAt   DateTime @default(now())
+  posts       CommunityPost[]
+}
+
+model CommunityPost {
+  id        String   @id @default(cuid())
+  communityId String?
+  community Community? @relation(fields: [communityId], references: [id])
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  title     String
+  content   String
+  tags      String?
+  likes     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  comments  PostComment[]
+}
+
+model PostComment {
+  id      String @id @default(cuid())
+  postId  String
+  authorId String
+  content String
+  post    CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author  User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  message   String
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Achievement {
+  id          String @id @default(cuid())
+  name        String @unique
+  description String?
+  icon        String?
+  users       UserAchievement[]
+}
+
+model UserAchievement {
+  id            String @id @default(cuid())
+  userId        String
+  achievementId String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement   Achievement  @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  earnedAt      DateTime @default(now())
+  @@unique([userId, achievementId])
+}
+
+model UserReport {
+  id          String   @id @default(cuid())
+  reporterId  String
+  reportedId  String?
+  noteId      String?
+  reason      String
+  details     String?
+  status      String   @default("pending")
+  reporter    User     @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reported    User?    @relation("Reported", fields: [reportedId], references: [id])
+  createdAt   DateTime @default(now())
+}
+
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  email     String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
